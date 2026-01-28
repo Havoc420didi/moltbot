@@ -186,6 +186,7 @@ export function createPluginRuntime(): PluginRuntime {
       textToSpeechTelephony,
     },
     tools: {
+      // INFO: Memory 模块 Tool
       createMemoryGetTool,
       createMemorySearchTool,
       registerMemoryCli,

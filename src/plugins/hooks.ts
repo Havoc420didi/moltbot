@@ -172,6 +172,7 @@ export function createHookRunner(registry: PluginRegistry, options: HookRunnerOp
   // =========================================================================
 
   /**
+   * MARK: Pre History Back
    * Run before_agent_start hook.
    * Allows plugins to inject context into the system prompt.
    * Runs sequentially, merging systemPrompt and prependContext from all handlers.

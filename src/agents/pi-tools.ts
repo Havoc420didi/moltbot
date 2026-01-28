@@ -302,6 +302,7 @@ export function createMoltbotCodingTools(options?: {
     // Channel docking: include channel-defined agent tools (login, etc.).
     ...listChannelAgentTools({ cfg: options?.config }),
     ...createMoltbotTools({
+      // MARK: moltbot 工具集
       sandboxBrowserBridgeUrl: sandbox?.browser?.bridgeUrl,
       allowHostBrowserControl: sandbox ? sandbox.browserAllowHostControl : true,
       agentSessionKey: options?.sessionKey,
@@ -379,6 +380,7 @@ export function createMoltbotCodingTools(options?: {
   const sandboxPolicyExpanded = expandPolicyWithPluginGroups(sandbox?.tools, pluginGroups);
   const subagentPolicyExpanded = expandPolicyWithPluginGroups(subagentPolicy, pluginGroups);
 
+  // INFO: 不同层次的 策略 过滤 Tools
   const toolsFiltered = profilePolicyExpanded
     ? filterToolsByPolicy(tools, profilePolicyExpanded)
     : tools;

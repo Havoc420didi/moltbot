@@ -676,6 +676,7 @@ export async function runEmbeddedAttempt(
         }
       }
 
+      // MARK: Memory Hooks
       // Get hook runner once for both before_agent_start and agent_end hooks
       const hookRunner = getGlobalHookRunner();
 

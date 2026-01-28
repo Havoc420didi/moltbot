@@ -81,7 +81,7 @@ Upgrading? [Updating guide](https://docs.molt.bot/install/updating) (and run `mo
 Switch channels (git + npm): `moltbot update --channel stable|beta|dev`.
 Details: [Development channels](https://docs.molt.bot/install/development-channels).
 
-## From source (development)
+## From source (development)  // MARK: dev cli
 
 Prefer `pnpm` for builds from source. Bun is optional for running TypeScript directly.
 
