@@ -53,10 +53,11 @@ export async function handleToolExecutionStart(
     }
   }
 
+  // STAGE Tool START
   const meta = extendExecMeta(toolName, args, inferToolMetaFromArgs(toolName, args));
   ctx.state.toolMetaById.set(toolCallId, meta);
   ctx.log.debug(
-    `embedded run tool start: runId=${ctx.params.runId} tool=${toolName} toolCallId=${toolCallId}`,
+    `embedded run tool start: runId=${ctx.params.runId} toolCallId=${toolCallId} tool=${toolName} args=${JSON.stringify(args)} meta=${meta}`,
   );
 
   const shouldEmitToolEvents = ctx.shouldEmitToolResult();
@@ -207,8 +208,9 @@ export function handleToolExecutionEnd(
     },
   });
 
+  // STAGE Tool END
   ctx.log.debug(
-    `embedded run tool end: runId=${ctx.params.runId} tool=${toolName} toolCallId=${toolCallId}`,
+    `embedded run tool end: runId=${ctx.params.runId} toolCallId=${toolCallId} tool=${toolName} isError=${isToolError} result=${JSON.stringify(sanitizedResult)}`,
   );
 
   if (ctx.params.onToolResult && ctx.shouldEmitToolOutput()) {

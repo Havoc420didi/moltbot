@@ -24,6 +24,7 @@ import { applyResetModelOverride } from "./session-reset-model.js";
 import { stageSandboxMedia } from "./stage-sandbox-media.js";
 import { createTypingController } from "./typing.js";
 
+// MARK: - Get Reply From Config
 export async function getReplyFromConfig(
   ctx: MsgContext,
   opts?: GetReplyOptions,
@@ -254,6 +255,7 @@ export async function getReplyFromConfig(
     workspaceDir,
   });
 
+  // Finally, run the prepared reply
   return runPreparedReply({
     ctx,
     sessionCtx,

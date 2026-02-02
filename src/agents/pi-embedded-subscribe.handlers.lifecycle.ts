@@ -5,6 +5,7 @@ import { createInlineCodeState } from "../markdown/code-spans.js";
 import type { EmbeddedPiSubscribeContext } from "./pi-embedded-subscribe.handlers.types.js";
 
 export function handleAgentStart(ctx: EmbeddedPiSubscribeContext) {
+  // STAGE Agent Start
   ctx.log.debug(`embedded run agent start: runId=${ctx.params.runId}`);
   emitAgentEvent({
     runId: ctx.params.runId,
@@ -60,6 +61,7 @@ export function handleAutoCompactionEnd(
 }
 
 export function handleAgentEnd(ctx: EmbeddedPiSubscribeContext) {
+  // STAGE Agent End
   ctx.log.debug(`embedded run agent end: runId=${ctx.params.runId}`);
   emitAgentEvent({
     runId: ctx.params.runId,

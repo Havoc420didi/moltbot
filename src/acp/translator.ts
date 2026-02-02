@@ -37,6 +37,9 @@ import { parseSessionMeta, resetSessionIfNeeded, resolveSessionKey } from "./ses
 import { ACP_AGENT_INFO, type AcpServerOptions } from "./types.js";
 import { defaultAcpSessionStore, type AcpSessionStore } from "./session.js";
 
+import { createSubsystemLogger } from "../logging/subsystem.js";
+const _log = createSubsystemLogger("acp/translator");
+
 type PendingPrompt = {
   sessionId: string;
   sessionKey: string;
@@ -224,6 +227,8 @@ export class AcpGatewayAgent implements Agent {
   }
 
   async prompt(params: PromptRequest): Promise<PromptResponse> {
+    // TEST
+    _log.debug(`prompt: sessionId=${params.sessionId}`);
     const session = this.sessionStore.getSession(params.sessionId);
     if (!session) {
       throw new Error(`Session ${params.sessionId} not found`);

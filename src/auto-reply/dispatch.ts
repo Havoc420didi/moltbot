@@ -14,6 +14,7 @@ import {
 
 export type DispatchInboundResult = DispatchFromConfigResult;
 
+// MARK: - Dispatch Inbound Message
 export async function dispatchInboundMessage(params: {
   ctx: MsgContext | FinalizedMsgContext;
   cfg: MoltbotConfig;

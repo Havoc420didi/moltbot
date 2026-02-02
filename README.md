@@ -95,8 +95,14 @@ pnpm build
 
 pnpm moltbot onboard --install-daemon
 
+# Restart gateway
+pnpm moltbot gateway restart
+
 # Dev loop (auto-reload on TS changes)
 pnpm gateway:watch
+
+# Watch the Logs
+pnpm moltbot logs --follow
 ```
 
 Note: `pnpm moltbot ...` runs TypeScript directly (via `tsx`). `pnpm build` produces `dist/` for running via Node / the packaged `moltbot` binary.

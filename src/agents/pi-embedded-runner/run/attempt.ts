@@ -86,6 +86,8 @@ import { MAX_IMAGE_BYTES } from "../../../media/constants.js";
 import type { EmbeddedRunAttemptParams, EmbeddedRunAttemptResult } from "./types.js";
 import { detectAndLoadPromptImages } from "./images.js";
 
+import { createSubsystemLogger } from "../../../logging.js";
+
 export function injectHistoryImagesIntoMessages(
   messages: AgentMessage[],
   historyImagesByIndex: Map<number, ImageContent[]>,
@@ -143,6 +145,8 @@ export async function runEmbeddedAttempt(
 
   await fs.mkdir(resolvedWorkspace, { recursive: true });
 
+  // STAGE 沙箱环境设置
+  // 初始化沙箱上下文，确定有效的工作区路径，并创建必要的目录。
   const sandboxSessionKey = params.sessionKey?.trim() || params.sessionId;
   const sandbox = await resolveSandboxContext({
     config: params.config,
@@ -159,6 +163,9 @@ export async function runEmbeddedAttempt(
   let restoreSkillEnv: (() => void) | undefined;
   process.chdir(effectiveWorkspace);
   try {
+    // STAGE 技能加载
+    // 负责加载和应用工作区中的技能（skills），这是构建智能体上下文的关键步骤。
+    // 根据参数决定是从快照恢复还是从文件系统加载新的技能条目。
     const shouldLoadSkillEntries = !params.skillsSnapshot || !params.skillsSnapshot.resolvedSkills;
     const skillEntries = shouldLoadSkillEntries
       ? loadWorkspaceSkillEntries(effectiveWorkspace)
@@ -180,6 +187,9 @@ export async function runEmbeddedAttempt(
       workspaceDir: effectiveWorkspace,
     });
 
+    // TEST
+    // log.debug(`embedded run skills loaded: runId=${params.runId} sessionId=${params.sessionId} skillsPrompt=\n${skillsPrompt}`);
+
     const sessionLabel = params.sessionKey ?? params.sessionId;
     const { bootstrapFiles: hookAdjustedBootstrapFiles, contextFiles } =
       await resolveBootstrapContextForRun({
@@ -197,6 +207,8 @@ export async function runEmbeddedAttempt(
 
     const agentDir = params.agentDir ?? resolveMoltbotAgentDir();
 
+    // STAGE 工具系统构建
+    // 创建并配置智能体的工具集合，包括模型视觉能力检测和Google平台工具清理。
     // Check if the model supports native image input
     const modelHasVision = params.model.input?.includes("image") ?? false;
     const toolsRaw = params.disableTools
@@ -236,6 +248,11 @@ export async function runEmbeddedAttempt(
     const tools = sanitizeToolsForGoogle({ tools: toolsRaw, provider: params.provider });
     logToolSchemasForGoogle({ tools, provider: params.provider });
 
+    // TEST
+    // log.debug("Tools raw:\n" + JSON.stringify(toolsRaw));
+
+    // STAGE 运行时能力检测
+    // 获取机器信息和运行时环境详情，包括渠道能力和反应指导级别。
     const machineName = await getMachineDisplayName();
     const runtimeChannel = normalizeMessageChannel(params.messageChannel ?? params.messageProvider);
     let runtimeCapabilities = runtimeChannel
@@ -302,6 +319,8 @@ export async function runEmbeddedAttempt(
         })
       : undefined;
 
+    // STAGE 系统提示构建
+    // 构建智能体的系统提示，包括运行时信息、文档路径、TTS提示等。
     const defaultModelRef = resolveDefaultModelForAgent({
       cfg: params.config ?? {},
       agentId: sessionAgentId,
@@ -384,10 +403,16 @@ export async function runEmbeddedAttempt(
     });
     const systemPrompt = createSystemPromptOverride(appendPrompt);
 
+    // TEST
+    // log.debug("Embedded System Prompt Report:\n" + JSON.stringify(systemPromptReport, null, 2));
+    // log.debug(`Embedded System Prompt:\n${systemPrompt}`);
+
     const sessionLock = await acquireSessionWriteLock({
       sessionFile: params.sessionFile,
     });
 
+    // STAGE 会话管理
+    // 初始化会话管理器，设置会话锁，并创建智能体会话实例。
     let sessionManager: ReturnType<typeof guardSessionManager> | undefined;
     let session: Awaited<ReturnType<typeof createAgentSession>>["session"] | undefined;
     try {
@@ -447,15 +472,19 @@ export async function runEmbeddedAttempt(
 
       const allCustomTools = [...customTools, ...clientToolDefs];
 
+      // TEST
+      // log.debug("Embedded Tools: \n" + JSON.stringify(builtInTools));
+      // log.debug("Embedded All Custom Tools: \n" + JSON.stringify(allCustomTools));
+
       ({ session } = await createAgentSession({
         cwd: resolvedWorkspace,
         agentDir,
         authStorage: params.authStorage,
         modelRegistry: params.modelRegistry,
         model: params.model,
-        thinkingLevel: mapThinkingLevel(params.thinkLevel),
-        systemPrompt,
-        tools: builtInTools,
+        thinkingLevel: mapThinkingLevel(params.thinkLevel), // INFO think-level 设计。 - 对 model think 能力的 prompt 级别限制？
+        systemPrompt, // INFO 目前测试这里还没有明显的文本
+        tools: builtInTools, // INFO 实际上，总是 空数组？
         customTools: allCustomTools,
         sessionManager,
         settingsManager,
@@ -537,7 +566,7 @@ export async function runEmbeddedAttempt(
         );
         cacheTrace?.recordStage("session:limited", { messages: limited });
         if (limited.length > 0) {
-          activeSession.agent.replaceMessages(limited);
+          activeSession.agent.replaceMessages(limited); // QUES
         }
       } catch (err) {
         sessionManager.flushPendingToolResults?.();
@@ -545,6 +574,7 @@ export async function runEmbeddedAttempt(
         throw err;
       }
 
+      // STAGE 运行监控与控制
       let aborted = Boolean(params.abortSignal?.aborted);
       let timedOut = false;
       const getAbortReason = (signal: AbortSignal): unknown =>
@@ -571,6 +601,7 @@ export async function runEmbeddedAttempt(
         void activeSession.abort();
       };
       const abortable = <T>(promise: Promise<T>): Promise<T> => {
+        // TIP 包装 promise 为可中止的
         const signal = runAbortController.signal;
         if (signal.aborted) {
           return Promise.reject(makeAbortError(signal));
@@ -624,6 +655,10 @@ export async function runEmbeddedAttempt(
         didSendViaMessagingTool,
         getLastToolError,
       } = subscription;
+
+      // TEST
+      log.debug("assistantTexts:\n" + JSON.stringify(assistantTexts));
+      log.debug("Embedded run subscription created:\n" + JSON.stringify(toolMetas));
 
       const queueHandle: EmbeddedPiQueueHandle = {
         queueMessage: async (text: string) => {
@@ -711,13 +746,20 @@ export async function runEmbeddedAttempt(
           }
         }
 
+        // MARK: Prompting
+
         log.debug(`embedded run prompt start: runId=${params.runId} sessionId=${params.sessionId}`);
         cacheTrace?.recordStage("prompt:before", {
           prompt: effectivePrompt,
           messages: activeSession.messages,
         });
+        log.debug(
+          `prompt/before: ${effectivePrompt} \nmessages: ${JSON.stringify(activeSession.messages, null, 2)}`,
+        );
 
         // Repair orphaned trailing user messages so new prompts don't violate role ordering.
+        // STAGE 孤立信息 checkout； // THINk 检测并修复会话树中的孤立用户消息，防止出现连续的用户对话轮次。如果发现孤立的用户消息，则切换到其父节点或重置叶子节点。
+        // BUG 但是还没注意到这里的变化。
         const leafEntry = sessionManager.getLeafEntry();
         if (leafEntry?.type === "message" && leafEntry.message.role === "user") {
           if (leafEntry.parentId) {
@@ -778,15 +820,20 @@ export async function runEmbeddedAttempt(
           }
 
           // Only pass images option if there are actually images to pass
-          // This avoids potential issues with models that don't expect the images parameter
+          // This avoids potential issues with models that don't expect the images parameter // STAGE 实际请求
           if (imageResult.images.length > 0) {
             await abortable(activeSession.prompt(effectivePrompt, { images: imageResult.images }));
           } else {
-            await abortable(activeSession.prompt(effectivePrompt));
+            // TEST
+            // log.debug('Prompt without images:\n' + effectivePrompt)
+            // INFO: 此函数路径 /Users/havocrao/Documents/Projects/agents/moltbot/node_modules/@mariozechner/pi-coding-agent/dist/core/agent-session.js:390
+            const _sublog = createSubsystemLogger(`AgentSession`);
+            await abortable(activeSession.prompt(effectivePrompt, { logger: _sublog }));
           }
         } catch (err) {
           promptError = err;
         } finally {
+          // INFO prompt end
           log.debug(
             `embedded run prompt end: runId=${params.runId} sessionId=${params.sessionId} durationMs=${Date.now() - promptStartedAt}`,
           );

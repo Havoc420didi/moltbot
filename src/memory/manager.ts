@@ -303,6 +303,9 @@ export class MemoryIndexManager {
       textWeight: hybrid.textWeight,
     });
 
+    // TEST
+    // log.debug("hybrid search results: \n" + JSON.stringify(merged.slice(0, maxResults)));
+
     return merged.filter((entry) => entry.score >= minScore).slice(0, maxResults);
   }
 

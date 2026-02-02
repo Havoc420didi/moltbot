@@ -29,31 +29,64 @@ const compilerProcess = spawn("pnpm", ["exec", compiler, ...watchArgs], {
   stdio: "inherit",
 });
 
+// 增加一个标志来跟踪是否正在退出
+let exiting = false;
+
+// 添加延迟函数，用于等待进程完成终止
+function delay(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+// 改进清理函数，确保完全终止所有进程
+async function cleanup(code = 0) {
+  if (exiting) return;
+  exiting = true;
+  
+  console.log("Shutting down processes...");
+  
+  // 先尝试优雅地终止进程
+  if (nodeProcess && !nodeProcess.killed) {
+    nodeProcess.kill("SIGTERM");
+  }
+  
+  if (compilerProcess && !compilerProcess.killed) {
+    compilerProcess.kill("SIGTERM");
+  }
+  
+  // 等待一小段时间让进程响应终止信号
+  await delay(500);
+  
+  // 如果进程仍未终止，强制终止
+  if (nodeProcess && !nodeProcess.killed) {
+    nodeProcess.kill("SIGKILL");
+  }
+  
+  if (compilerProcess && !compilerProcess.killed) {
+    compilerProcess.kill("SIGKILL");
+  }
+  
+  process.exit(code);
+}
+
 const nodeProcess = spawn(process.execPath, ["--watch", "moltbot.mjs", ...args], {
   cwd,
   env,
   stdio: "inherit",
 });
 
-let exiting = false;
+process.on("SIGINT", async () => await cleanup(130));
+process.on("SIGTERM", async () => await cleanup(143));
 
-function cleanup(code = 0) {
+compilerProcess.on("exit", async (code) => {
   if (exiting) return;
-  exiting = true;
-  nodeProcess.kill("SIGTERM");
-  compilerProcess.kill("SIGTERM");
-  process.exit(code);
-}
-
-process.on("SIGINT", () => cleanup(130));
-process.on("SIGTERM", () => cleanup(143));
-
-compilerProcess.on("exit", (code) => {
-  if (exiting) return;
-  cleanup(code ?? 1);
+  await cleanup(code ?? 1);
 });
 
-nodeProcess.on("exit", (code, signal) => {
-  if (signal || exiting) return;
-  cleanup(code ?? 1);
+nodeProcess.on("exit", async (code, signal) => {
+  if (exiting) return;
+  if (signal) {
+    await cleanup(128 + (signal === 'SIGTERM' ? 15 : 1)); // standard signal exit codes
+  } else {
+    await cleanup(code ?? 1);
+  }
 });
